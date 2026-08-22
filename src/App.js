@@ -2,8 +2,23 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   ChevronLeft, ChevronRight, Flame, Calendar as CalendarIcon,
   ListChecks, ClipboardList, Check, BookOpen, FileText,
-  ChevronDown, ChevronUp, Plus, Trash2, Save, Zap
+  ChevronDown, ChevronUp, Plus, Trash2, Save, Zap, LogOut
 } from "lucide-react";
+import AuthScreen from "./AuthScreen";
+import InstallAppButton from "./InstallAppButton";
+import {
+  supabase,
+  supabaseConfigured,
+  loadDay,
+  saveDay,
+  loadScorecards,
+  saveScorecards,
+  loadTopicStatus,
+  saveTopicStatus,
+  loadNotes,
+  saveNotes,
+  migrateLocalDataIfCloudIsEmpty,
+} from "./supabase";
 
 /* ═══════════════════════════════════════════════════════════════
    MOTIVATIONAL QUOTES — rotates daily
@@ -189,23 +204,13 @@ const studyMinutes = (type,checkedIds) =>
   TEMPLATES[type].blocks.filter(b=>b.type==="study"&&checkedIds.includes(b.id)).reduce((s,b)=>s+b.min,0);
 
 /* ═══════════════════════════════════════════════════════════════
-   STORAGE — localStorage
+   STORAGE — Supabase is the source of truth
 ═══════════════════════════════════════════════════════════════ */
-const LS = {
-  get: (key) => { try { const v=localStorage.getItem(key); return v?JSON.parse(v):null; } catch { return null; } },
-  set: (key,val) => { try { localStorage.setItem(key,JSON.stringify(val)); } catch {} },
-};
-
-const emptyDay = () => ({ checkedIds:[], mistakes:{conceptual:0,calculation:0,selection:0}, note:"" });
-
-function loadDay(key)    { return Promise.resolve({ ...emptyDay(), ...(LS.get(`day:${key}`)??{}) }); }
-function saveDay(key,d)  { LS.set(`day:${key}`,d); }
-function loadScorecards(){ return Promise.resolve(LS.get("scorecards")??[]); }
-function saveScorecards(l){ LS.set("scorecards",l); }
-function loadTopicStatus(){ return Promise.resolve(LS.get("topic-status-v2")??{}); }
-function saveTopicStatus(m){ LS.set("topic-status-v2",m); }
-function loadNotes()     { return Promise.resolve(LS.get("study-notes")??[]); }
-function saveNotes(l)    { LS.set("study-notes",l); }
+const emptyDay = () => ({
+  checkedIds: [],
+  mistakes: { conceptual: 0, calculation: 0, selection: 0 },
+  note: "",
+});
 
 /* ═══════════════════════════════════════════════════════════════
    UI PRIMITIVES
@@ -253,7 +258,13 @@ function TodayView({ date, setDate, streak }) {
   const [loading,setLoading] = useState(true);
   const isToday = isSameDay(date,new Date());
 
-  useEffect(()=>{ let a=true; setLoading(true); loadDay(key).then(d=>{if(a){setDay(d);setLoading(false);}}); return()=>{a=false;}; },[key]);
+  useEffect(()=>{
+    let a=true;
+    const load=()=>{setLoading(true);loadDay(key).then(d=>{if(a){setDay(d);setLoading(false);}}).catch(err=>{console.error("Day sync failed:",err);if(a)setLoading(false);});};
+    load();
+    window.addEventListener("ledger-data-changed",load);
+    return()=>{a=false;window.removeEventListener("ledger-data-changed",load);};
+  },[key]);
 
   const toggle = (id) => setDay(prev=>{
     const has=prev.checkedIds.includes(id);
@@ -358,17 +369,22 @@ function CalendarView({ onPick }) {
   const [loading,setLoading]=useState(true);
 
   useEffect(()=>{
-    let a=true; setLoading(true);
-    const year=month.getFullYear(),mo=month.getMonth();
-    const dim=new Date(year,mo+1,0).getDate();
-    const keys=Array.from({length:dim},(_,i)=>toKey(new Date(year,mo,i+1)));
-    Promise.all(keys.map(k=>loadDay(k).then(d=>[k,d]))).then(entries=>{
-      if(!a)return;
-      const map={};
-      entries.forEach(([k,d])=>{const tp=dayType(fromKey(k));map[k]=TEMPLATES[tp].targetMin>0?studyMinutes(tp,d.checkedIds)/TEMPLATES[tp].targetMin:0;});
-      setData(map);setLoading(false);
-    });
-    return()=>{a=false;};
+    let a=true;
+    const load=()=>{
+      setLoading(true);
+      const year=month.getFullYear(),mo=month.getMonth();
+      const dim=new Date(year,mo+1,0).getDate();
+      const keys=Array.from({length:dim},(_,i)=>toKey(new Date(year,mo,i+1)));
+      Promise.all(keys.map(k=>loadDay(k).then(d=>[k,d]))).then(entries=>{
+        if(!a)return;
+        const map={};
+        entries.forEach(([k,d])=>{const tp=dayType(fromKey(k));map[k]=TEMPLATES[tp].targetMin>0?studyMinutes(tp,d.checkedIds)/TEMPLATES[tp].targetMin:0;});
+        setData(map);setLoading(false);
+      }).catch(err=>{console.error("Calendar sync failed:",err);setLoading(false);});
+    };
+    load();
+    window.addEventListener("ledger-data-changed",load);
+    return()=>{a=false;window.removeEventListener("ledger-data-changed",load);};
   },[month]);
 
   const year=month.getFullYear(),mo=month.getMonth();
@@ -414,7 +430,12 @@ function SyllabusView() {
   const [loading,setLoading]=useState(true);
   const [expanded,setExpanded]=useState({});
 
-  useEffect(()=>{loadTopicStatus().then(m=>{setStatusMap(m);setLoading(false);});},[]);
+  useEffect(()=>{
+    const load=()=>loadTopicStatus().then(m=>{setStatusMap(m);setLoading(false);}).catch(err=>console.error("Topic sync failed:",err));
+    load();
+    window.addEventListener("ledger-data-changed",load);
+    return()=>window.removeEventListener("ledger-data-changed",load);
+  },[]);
 
   const cycleStatus=(topic)=>{
     const order=["not_started","in_progress","done","revision"];
@@ -532,11 +553,16 @@ function NotesView() {
   const [editBody,setEditBody]=useState("");
   const [search,setSearch]=useState("");
 
-  useEffect(()=>{loadNotes().then(n=>{setNotes(n);setLoading(false);});},[]);
+  useEffect(()=>{
+    const load=()=>loadNotes().then(n=>{setNotes(n);setLoading(false);}).catch(err=>console.error("Notes sync failed:",err));
+    load();
+    window.addEventListener("ledger-data-changed",load);
+    return()=>window.removeEventListener("ledger-data-changed",load);
+  },[]);
 
   const addNote=()=>{
     if(!newTitle.trim()&&!newBody.trim())return;
-    const note={id:Date.now().toString(),title:newTitle.trim()||"Untitled",body:newBody.trim(),tag:newTag,createdAt:new Date().toISOString()};
+    const note={id:crypto.randomUUID(),title:newTitle.trim()||"Untitled",body:newBody.trim(),tag:newTag,createdAt:new Date().toISOString()};
     const next=[note,...notes];setNotes(next);saveNotes(next);setNewTitle("");setNewBody("");
   };
   const deleteNote=(id)=>{const next=notes.filter(n=>n.id!==id);setNotes(next);saveNotes(next);if(expandedId===id)setExpandedId(null);};
@@ -621,7 +647,12 @@ function ScorecardView() {
   const [form,setForm]=useState({studyHours:"",topicsDone:"",questions:"",accuracy:"",mockScore:"",weakness:"",target:""});
   const cw=isoWeek(new Date());
 
-  useEffect(()=>{loadScorecards().then(l=>{setList(l);setLoading(false);});},[]);
+  useEffect(()=>{
+    const load=()=>loadScorecards().then(l=>{setList(l);setLoading(false);}).catch(err=>console.error("Scorecard sync failed:",err));
+    load();
+    window.addEventListener("ledger-data-changed",load);
+    return()=>window.removeEventListener("ledger-data-changed",load);
+  },[]);
 
   const save=()=>{
     const entry={week:cw,...form,savedAt:new Date().toISOString()};
@@ -706,21 +737,103 @@ const TABS = [
 ];
 
 export default function App() {
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [tab,setTab]   = useState("today");
   const [date,setDate] = useState(new Date());
   const [streak,setStreak] = useState(0);
 
+  useEffect(() => {
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let mounted = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (mounted) {
+        setSession(data.session);
+        setAuthLoading(false);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setAuthLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    migrateLocalDataIfCloudIsEmpty(session.user).catch((error) => {
+      console.error("Local-to-cloud migration failed:", error);
+    });
+  }, [session?.user?.id]);
+
   const refreshStreak = useCallback(async()=>{
     let count=0,cursor=new Date();
-    for(let i=0;i<120;i++){
-      const k=toKey(cursor),tp=dayType(cursor);
-      const d=await loadDay(k);
-      if(studyMinutes(tp,d.checkedIds)>0){count++;cursor=addDays(cursor,-1);}else break;
+    try {
+      for(let i=0;i<120;i++){
+        const k=toKey(cursor),tp=dayType(cursor);
+        const d=await loadDay(k);
+        if(studyMinutes(tp,d.checkedIds)>0){count++;cursor=addDays(cursor,-1);}else break;
+      }
+    } catch (error) {
+      console.error("Streak sync failed:", error);
     }
     setStreak(count);
   },[]);
 
   useEffect(()=>{refreshStreak();},[refreshStreak,tab,date]);
+
+  useEffect(() => {
+    const refresh = () => refreshStreak();
+    window.addEventListener("ledger-data-changed", refresh);
+    return () => window.removeEventListener("ledger-data-changed", refresh);
+  }, [refreshStreak]);
+
+  useEffect(() => {
+    if (!session?.user || !supabase) return;
+
+    const userId = session.user.id;
+    const channel = supabase
+      .channel(`bankpo-sync-${userId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "daily_data", filter: `user_id=eq.${userId}` }, () => window.dispatchEvent(new Event("ledger-data-changed")))
+      .on("postgres_changes", { event: "*", schema: "public", table: "topic_status", filter: `user_id=eq.${userId}` }, () => window.dispatchEvent(new Event("ledger-data-changed")))
+      .on("postgres_changes", { event: "*", schema: "public", table: "scorecards", filter: `user_id=eq.${userId}` }, () => window.dispatchEvent(new Event("ledger-data-changed")))
+      .on("postgres_changes", { event: "*", schema: "public", table: "notes", filter: `user_id=eq.${userId}` }, () => window.dispatchEvent(new Event("ledger-data-changed")))
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR") {
+          console.error("Realtime sync channel error.");
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session?.user?.id]);
+
+  if (authLoading) {
+    return (
+      <div style={{minHeight:"100vh",background:"#12141C",color:"#ECEDF2",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'IBM Plex Sans',sans-serif"}}>
+        Loading Bank PO Ledger…
+      </div>
+    );
+  }
+
+  if (!supabaseConfigured || !session) {
+    return <AuthScreen />;
+  }
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+  };
 
   return (
     <div style={{minHeight:"100vh",background:"#12141C",color:"#ECEDF2",fontFamily:"'IBM Plex Sans',sans-serif",display:"flex",justifyContent:"center"}}>
@@ -734,15 +847,21 @@ export default function App() {
         body{background:#12141C;}
       `}</style>
       <div style={{width:"100%",maxWidth:480,padding:"22px 16px 100px"}}>
+        <InstallAppButton />
         <div style={{marginBottom:18}}>
-          <div style={{display:"flex",alignItems:"center",gap:10}}>
-            <div style={{width:36,height:36,borderRadius:10,background:"linear-gradient(135deg,#E3A53D,#C47FBF)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <BookOpen size={18} color="#12141C"/>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              <div style={{width:36,height:36,borderRadius:10,background:"linear-gradient(135deg,#E3A53D,#C47FBF)",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                <BookOpen size={18} color="#12141C"/>
+              </div>
+              <div>
+                <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:20,fontWeight:700,letterSpacing:"-0.01em",color:"#ECEDF2"}}>Bank PO Ledger</div>
+                <div style={{fontSize:11,color:"#8B90A0",marginTop:1}}>Synced · {session.user.email}</div>
+              </div>
             </div>
-            <div>
-              <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:20,fontWeight:700,letterSpacing:"-0.01em",color:"#ECEDF2"}}>Bank PO Ledger</div>
-              <div style={{fontSize:11,color:"#8B90A0",marginTop:1}}>Your officer badge is waiting.</div>
-            </div>
+            <button onClick={signOut} title="Sign out" style={{background:"#1B1E28",border:"1px solid #2E3242",borderRadius:9,width:34,height:34,color:"#8B90A0",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
+              <LogOut size={15}/>
+            </button>
           </div>
         </div>
 
