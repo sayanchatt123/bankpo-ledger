@@ -1,4 +1,4 @@
-const CACHE_NAME = "bankpo-ledger-v2";
+const CACHE_NAME = "bankpo-ledger-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -8,7 +8,6 @@
   "display": "standalone",
   "theme_color": "#12141C",
   "background_color": "#12141C",
-  "orientation": "portrait",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -22,5 +21,10 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "prefer_related_applications": false
 }

@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronUp, Plus, Trash2, Save, Zap, LogOut
 } from "lucide-react";
 import AuthScreen from "./AuthScreen";
+import InstallAppButton from "./InstallAppButton";
 import {
   supabase,
   supabaseConfigured,
@@ -846,6 +847,7 @@ export default function App() {
         body{background:#12141C;}
       `}</style>
       <div style={{width:"100%",maxWidth:480,padding:"22px 16px 100px"}}>
+        <InstallAppButton />
         <div style={{marginBottom:18}}>
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10}}>
             <div style={{display:"flex",alignItems:"center",gap:10}}>
