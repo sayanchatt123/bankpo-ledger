@@ -194,7 +194,7 @@ function normalizeLocalNote(note) {
     title: note.title || "Untitled",
     body: note.body || "",
     tag: note.tag || "General",
-    file_url: note.fileUrl || null,
+    file_url: note.filePath || note.fileUrl || null,
     file_name: note.fileName || null,
     file_type: note.fileType || null,
     created_at: note.createdAt || new Date().toISOString(),
@@ -202,18 +202,61 @@ function normalizeLocalNote(note) {
   };
 }
 
-function dbNoteToUi(row) {
+async function dbNoteToUi(row) {
+  let fileUrl = row.file_url || null;
+  // New attachments store the private Storage object path in file_url.
+  // Convert that path to a short-lived signed URL for display/download.
+  if (fileUrl && !/^https?:\\/\\//i.test(fileUrl) && supabase) {
+    const { data } = await supabase.storage.from("note-files").createSignedUrl(fileUrl, 60 * 60);
+    fileUrl = data?.signedUrl || null;
+  }
   return {
     id: row.id,
     title: row.title,
     body: row.body || "",
     tag: row.tag || "General",
-    fileUrl: row.file_url || null,
+    fileUrl,
+    filePath: row.file_url && !/^https?:\\/\\//i.test(row.file_url) ? row.file_url : null,
     fileName: row.file_name || null,
     fileType: row.file_type || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+export async function uploadNoteAttachment(file) {
+  const user = await getSignedInUser();
+  if (!user) throw new Error("Please sign in before uploading an attachment.");
+  if (!file) return null;
+
+  const allowed = file.type === "application/pdf" || file.type.startsWith("image/");
+  if (!allowed) throw new Error("Only images and PDF files are supported.");
+  if (file.size > 10 * 1024 * 1024) throw new Error("Attachment must be 10 MB or smaller.");
+
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+
+  const { error } = await supabase.storage
+    .from("note-files")
+    .upload(path, file, { contentType: file.type, upsert: false });
+
+  if (error) throw error;
+
+  const { data, error: urlError } = await supabase.storage
+    .from("note-files")
+    .createSignedUrl(path, 60 * 60);
+
+  if (urlError) throw urlError;
+  return { path, url: data?.signedUrl || null };
+}
+
+export async function deleteNoteAttachment(path) {
+  if (!supabase || !path) return;
+  const user = await getSignedInUser();
+  if (!user) return;
+  if (!path.startsWith(`${user.id}/`)) throw new Error("You can only delete your own attachment.");
+  const { error } = await supabase.storage.from("note-files").remove([path]);
+  if (error) throw error;
 }
 
 export async function loadNotes() {
@@ -228,7 +271,7 @@ export async function loadNotes() {
 
   if (error) throw error;
 
-  return (data || []).map(dbNoteToUi);
+  return await Promise.all((data || []).map(dbNoteToUi));
 }
 
 export async function saveNotes(list) {

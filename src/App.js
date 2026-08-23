@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import {
   ChevronLeft, ChevronRight, Flame, Calendar as CalendarIcon,
   ListChecks, ClipboardList, Check, BookOpen, FileText,
-  ChevronDown, ChevronUp, Plus, Trash2, Save, Zap, LogOut
+  ChevronDown, ChevronUp, Plus, Trash2, Save, Zap, LogOut, UserCircle, Sun, Moon, Monitor, Upload, Paperclip, ExternalLink
 } from "lucide-react";
 import AuthScreen from "./AuthScreen";
 import InstallAppButton from "./InstallAppButton";
@@ -17,6 +17,8 @@ import {
   saveTopicStatus,
   loadNotes,
   saveNotes,
+  uploadNoteAttachment,
+  deleteNoteAttachment,
   migrateLocalDataIfCloudIsEmpty,
 } from "./supabase";
 
@@ -24,26 +26,43 @@ import {
    MOTIVATIONAL QUOTES — rotates daily
 ═══════════════════════════════════════════════════════════════ */
 const QUOTES = [
-  { text: "The bank PO seat is yours. Someone less prepared is also applying today. Outwork them.", author: "Your future self" },
-  { text: "Every formula you master today is a question you'll answer in 40 seconds on exam day.", author: "Strategy" },
-  { text: "Discipline is choosing between what you want now and what you want most.", author: "Abraham Lincoln" },
-  { text: "You don't rise to the level of your goals. You fall to the level of your systems.", author: "James Clear" },
-  { text: "One more topic done. One step closer. The gap between you and the cut-off is shrinking.", author: "Progress" },
-  { text: "The officer's badge doesn't come to the talented. It goes to the consistent.", author: "Winners" },
-  { text: "Small daily improvements are the key to staggering long-term results.", author: "Satya Nadella" },
-  { text: "Your violin trains patience. Your maths trains precision. Both make a banker.", author: "Your journey" },
-  { text: "Today's study session is tomorrow's confidence in the exam hall.", author: "Certainty" },
-  { text: "Don't count the days. Make the days count.", author: "Muhammad Ali" },
-  { text: "It always seems impossible until it's done.", author: "Nelson Mandela" },
-  { text: "The secret of getting ahead is getting started.", author: "Mark Twain" },
-  { text: "Success is the sum of small efforts, repeated day in and day out.", author: "Robert Collier" },
-  { text: "Hard work beats talent when talent doesn't work hard.", author: "Tim Notke" },
-  { text: "Push yourself, because no one else is going to do it for you.", author: "Anonymous" },
+  { text: "You do not need a perfect day. You need to show up and make today count.", author: "Bank PO Ledger" },
+  { text: "One focused hour today can save you many anxious hours before the exam.", author: "Bank PO Ledger" },
+  { text: "Consistency turns ordinary preparation into an extraordinary result.", author: "Bank PO Ledger" },
+  { text: "Master the basics, practise under pressure, and let repetition build your confidence.", author: "Bank PO Ledger" },
+  { text: "The syllabus becomes smaller every time you finish one more topic.", author: "Bank PO Ledger" },
+  { text: "Do today's questions well. Tomorrow's confidence is built from them.", author: "Bank PO Ledger" },
+  { text: "Your future score is being built quietly in the sessions nobody sees.", author: "Bank PO Ledger" },
+  { text: "A bad mock is feedback, not a verdict. Analyse it and come back stronger.", author: "Bank PO Ledger" },
+  { text: "Small wins compound. One chapter, one mock, one correction at a time.", author: "Bank PO Ledger" },
+  { text: "When motivation fades, let your routine carry you.", author: "Bank PO Ledger" },
+  { text: "You are not competing with yesterday's version of someone else. Beat yesterday's you.", author: "Bank PO Ledger" },
+  { text: "Accuracy first, speed next, confidence follows.", author: "Bank PO Ledger" },
+  { text: "The best preparation is the preparation you can repeat tomorrow.", author: "Bank PO Ledger" },
+  { text: "Keep going. The gap between preparation and selection is closed one session at a time.", author: "Bank PO Ledger" },
+  { text: "Your goal deserves a routine strong enough to survive an ordinary day.", author: "Bank PO Ledger" },
+  { text: "Finish the session you planned, even if it was not the session you imagined.", author: "Bank PO Ledger" },
+  { text: "Every mistake you understand today becomes a mark you can protect tomorrow.", author: "Bank PO Ledger" },
+  { text: "You don't need to feel ready to begin. Beginning is how you become ready.", author: "Bank PO Ledger" },
+  { text: "Protect your study time. Your exam will reward the hours you protected.", author: "Bank PO Ledger" },
+  { text: "A disciplined 30 minutes beats an ambitious plan that never starts.", author: "Bank PO Ledger" },
+  { text: "Keep the chain alive. Today's effort is your vote for the officer you want to become.", author: "Bank PO Ledger" },
+  { text: "Read less passively. Solve more actively. Review every mistake.", author: "Bank PO Ledger" },
+  { text: "Your preparation does not have to be dramatic. It has to be consistent.", author: "Bank PO Ledger" },
+  { text: "Trust the process you repeat: learn, practise, analyse, improve.", author: "Bank PO Ledger" },
+  { text: "The cut-off is a number. Your daily discipline is something you can control.", author: "Bank PO Ledger" },
+  { text: "Today is another chance to make your future exam day easier.", author: "Bank PO Ledger" },
+  { text: "One solved set is one less unknown on exam day.", author: "Bank PO Ledger" },
+  { text: "Study with intent, practise with a timer, review without excuses.", author: "Bank PO Ledger" },
+  { text: "You are building evidence every day that you can keep promises to yourself.", author: "Bank PO Ledger" },
+  { text: "Selection is not won in one heroic day. It is earned through repeatable days.", author: "Bank PO Ledger" },
 ];
 
 function getDailyQuote() {
-  const day = Math.floor(Date.now() / 86400000);
-  return QUOTES[day % QUOTES.length];
+  const today = new Date();
+  const key = `${today.getFullYear()}-${today.getMonth()+1}-${today.getDate()}`;
+  const hash = [...key].reduce((sum,ch)=>((sum*31)+ch.charCodeAt(0))>>>0,7);
+  return QUOTES[hash % QUOTES.length];
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -239,7 +258,7 @@ function MotivationBanner() {
           <Zap size={14} color="#12141C" fill="#12141C" />
         </div>
         <div style={{flex:1}}>
-          <div style={{fontSize:13,color:"#DADCE3",lineHeight:1.55,fontStyle:"italic"}}>"{q.text}"</div>
+          <div style={{fontSize:13,color:"var(--text2)",lineHeight:1.55,fontStyle:"italic"}}>"{q.text}"</div>
           <div style={{fontSize:11,color:"#6C93C7",marginTop:6,fontFamily:"'IBM Plex Mono',monospace"}}>— {q.author}</div>
         </div>
       </div>
@@ -288,8 +307,8 @@ function TodayView({ date, setDate, streak }) {
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:16}}>
         <button aria-label="Previous day" onClick={()=>setDate(addDays(date,-1))} style={S.navBtn}><ChevronLeft size={18}/></button>
         <div style={{textAlign:"center"}}>
-          <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:17,fontWeight:600,color:"#ECEDF2"}}>{isToday?"Today":fmtHeader(date)}</div>
-          {isToday&&<div style={{fontSize:12,color:"#8B90A0",marginTop:2}}>{fmtHeader(date)}</div>}
+          <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:17,fontWeight:600,color:"var(--text)"}}>{isToday?"Today":fmtHeader(date)}</div>
+          {isToday&&<div style={{fontSize:12,color:"var(--muted)",marginTop:2}}>{fmtHeader(date)}</div>}
         </div>
         <button aria-label="Next day" onClick={()=>setDate(addDays(date,1))} style={S.navBtn}><ChevronRight size={18}/></button>
       </div>
@@ -297,11 +316,11 @@ function TodayView({ date, setDate, streak }) {
       <div style={S.card}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
           <div>
-            <div style={{fontSize:11,letterSpacing:"0.06em",textTransform:"uppercase",color:"#8B90A0",fontFamily:"'IBM Plex Mono',monospace"}}>{tpl.sub}</div>
-            <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:20,fontWeight:600,color:"#ECEDF2",marginTop:2}}>{tpl.label}</div>
+            <div style={{fontSize:11,letterSpacing:"0.06em",textTransform:"uppercase",color:"var(--muted)",fontFamily:"'IBM Plex Mono',monospace"}}>{tpl.sub}</div>
+            <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:20,fontWeight:600,color:"var(--text)",marginTop:2}}>{tpl.label}</div>
           </div>
           {isToday&&(
-            <div style={{display:"flex",alignItems:"center",gap:5,background:"#20242F",border:"1px solid #2E3242",borderRadius:20,padding:"5px 10px"}}>
+            <div style={{display:"flex",alignItems:"center",gap:5,background:"#20242F",border:"1px solid var(--border2)",borderRadius:20,padding:"5px 10px"}}>
               <Flame size={14} color={streak>0?"#E3A53D":"#565B6B"}/>
               <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:13,color:streak>0?"#ECEDF2":"#565B6B"}}>{streak}</span>
             </div>
@@ -309,15 +328,15 @@ function TodayView({ date, setDate, streak }) {
         </div>
         <div style={{marginTop:14}}>
           <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}>
-            <span style={{fontSize:12,color:"#8B90A0"}}>Study logged</span>
-            <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:12,color:"#ECEDF2"}}>{hrs}h / {targetHrs}h</span>
+            <span style={{fontSize:12,color:"var(--muted)"}}>Study logged</span>
+            <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:12,color:"var(--text)"}}>{hrs}h / {targetHrs}h</span>
           </div>
           <ProgressBar pct={pct} color={TYPES.study.color}/>
         </div>
       </div>
 
       {loading?(
-        <div style={{color:"#565B6B",fontSize:13,padding:"24px 0",textAlign:"center"}}>Loading…</div>
+        <div style={{color:"var(--muted2)",fontSize:13,padding:"24px 0",textAlign:"center"}}>Loading…</div>
       ):(
         <div style={{marginTop:14}}>
           {tpl.blocks.map(b=>{
@@ -330,11 +349,11 @@ function TodayView({ date, setDate, streak }) {
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{display:"flex",alignItems:"center",gap:6}}>
                     <TypeDot type={b.type}/>
-                    <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:11,color:"#8B90A0"}}>{b.time}</span>
+                    <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:11,color:"var(--muted)"}}>{b.time}</span>
                   </div>
                   <div style={{fontSize:14,color:checked?"#B9C4BE":"#DADCE3",textDecoration:checked?"line-through":"none",marginTop:2}}>{b.title}</div>
                 </div>
-                {b.min>0&&<span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:11,color:"#565B6B",flexShrink:0}}>{b.min}m</span>}
+                {b.min>0&&<span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:11,color:"var(--muted2)",flexShrink:0}}>{b.min}m</span>}
               </div>
             );
           })}
@@ -342,12 +361,12 @@ function TodayView({ date, setDate, streak }) {
       )}
 
       <div style={{...S.card,marginTop:14}}>
-        <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:14,fontWeight:600,color:"#ECEDF2",marginBottom:12}}>Mistake log</div>
+        <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:14,fontWeight:600,color:"var(--text)",marginBottom:12}}>Mistake log</div>
         <div style={{display:"flex",gap:10}}>
           {["conceptual","calculation","selection"].map(cat=>(
             <div key={cat} style={{flex:1,textAlign:"center",background:"#20242F",borderRadius:10,padding:"10px 6px"}}>
-              <div style={{fontSize:10,textTransform:"uppercase",letterSpacing:"0.05em",color:"#8B90A0",marginBottom:6}}>{cat}</div>
-              <div style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:18,color:"#ECEDF2",marginBottom:6}}>{day.mistakes[cat]}</div>
+              <div style={{fontSize:10,textTransform:"uppercase",letterSpacing:"0.05em",color:"var(--muted)",marginBottom:6}}>{cat}</div>
+              <div style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:18,color:"var(--text)",marginBottom:6}}>{day.mistakes[cat]}</div>
               <div style={{display:"flex",justifyContent:"center",gap:6}}>
                 <button onClick={e=>bumpMistake(e,cat,-1)} style={S.miniBtn}>−</button>
                 <button onClick={e=>bumpMistake(e,cat,+1)} style={S.miniBtn}>+</button>
@@ -399,11 +418,11 @@ function CalendarView({ onPick }) {
     <div>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:18}}>
         <button onClick={()=>setMonth(new Date(year,mo-1,1))} style={S.navBtn}><ChevronLeft size={18}/></button>
-        <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:17,fontWeight:600,color:"#ECEDF2"}}>{month.toLocaleDateString(undefined,{month:"long",year:"numeric"})}</div>
+        <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:17,fontWeight:600,color:"var(--text)"}}>{month.toLocaleDateString(undefined,{month:"long",year:"numeric"})}</div>
         <button onClick={()=>setMonth(new Date(year,mo+1,1))} style={S.navBtn}><ChevronRight size={18}/></button>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:6,marginBottom:8}}>
-        {["S","M","T","W","T","F","S"].map((d,i)=><div key={i} style={{textAlign:"center",fontSize:11,color:"#565B6B",fontFamily:"'IBM Plex Mono',monospace"}}>{d}</div>)}
+        {["S","M","T","W","T","F","S"].map((d,i)=><div key={i} style={{textAlign:"center",fontSize:11,color:"var(--muted2)",fontFamily:"'IBM Plex Mono',monospace"}}>{d}</div>)}
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:6,opacity:loading?0.5:1,transition:"opacity .2s"}}>
         {cells.map((day,i)=>{
@@ -412,12 +431,12 @@ function CalendarView({ onPick }) {
           return <button key={i} onClick={()=>onPick(d)} style={{aspectRatio:"1",borderRadius:8,border:it?"1.5px solid #E3A53D":"1px solid #262B38",background:heat(data[k]),color:tc(data[k]),fontSize:12,fontFamily:"'IBM Plex Mono',monospace",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>{day}</button>;
         })}
       </div>
-      <div style={{display:"flex",alignItems:"center",gap:6,marginTop:18,fontSize:11,color:"#8B90A0"}}>
+      <div style={{display:"flex",alignItems:"center",gap:6,marginTop:18,fontSize:11,color:"var(--muted)"}}>
         <span>Less</span>
         {[undefined,0,0.3,0.7,1].map((r,i)=><span key={i} style={{width:12,height:12,borderRadius:3,background:heat(r),border:"1px solid #262B38"}}/>)}
         <span>More</span>
       </div>
-      <p style={{fontSize:12,color:"#565B6B",marginTop:10,lineHeight:1.5}}>Tap any day to open its routine. Never miss two in a row.</p>
+      <p style={{fontSize:12,color:"var(--muted2)",marginTop:10,lineHeight:1.5}}>Tap any day to open its routine. Never miss two in a row.</p>
     </div>
   );
 }
@@ -452,20 +471,20 @@ function SyllabusView() {
 
   return (
     <div>
-      <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:17,fontWeight:600,color:"#ECEDF2",marginBottom:4}}>Full Syllabus Tracker</div>
-      <p style={{fontSize:12,color:"#8B90A0",marginBottom:14}}>Maths → Reasoning → English → GK → Computer. Tap any topic to cycle its status.</p>
+      <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:17,fontWeight:600,color:"var(--text)",marginBottom:4}}>Full Syllabus Tracker</div>
+      <p style={{fontSize:12,color:"var(--muted)",marginBottom:14}}>Maths → Reasoning → English → GK → Computer. Tap any topic to cycle its status.</p>
 
       <div style={{...S.card,marginBottom:16}}>
         <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
-          <span style={{fontSize:13,color:"#DADCE3",fontWeight:500}}>Overall Progress</span>
-          <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:12,color:"#ECEDF2"}}>{done}/{total}</span>
+          <span style={{fontSize:13,color:"var(--text2)",fontWeight:500}}>Overall Progress</span>
+          <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:12,color:"var(--text)"}}>{done}/{total}</span>
         </div>
         <ProgressBar pct={total>0?(done/total)*100:0} color="#E3A53D"/>
         <div style={{display:"flex",gap:12,marginTop:10,flexWrap:"wrap"}}>
           {[{label:"Done",count:done,color:STATUS.done.color},{label:"In Progress",count:inProg,color:STATUS.in_progress.color},{label:"Pending",count:total-done-inProg,color:STATUS.not_started.color}].map(s=>(
             <div key={s.label} style={{display:"flex",alignItems:"center",gap:5}}>
               <span style={{width:8,height:8,borderRadius:"50%",background:s.color,display:"inline-block"}}/>
-              <span style={{fontSize:11,color:"#8B90A0"}}>{s.label}: <span style={{color:"#ECEDF2",fontFamily:"'IBM Plex Mono',monospace"}}>{s.count}</span></span>
+              <span style={{fontSize:11,color:"var(--muted)"}}>{s.label}: <span style={{color:"var(--text)",fontFamily:"'IBM Plex Mono',monospace"}}>{s.count}</span></span>
             </div>
           ))}
         </div>
@@ -473,24 +492,24 @@ function SyllabusView() {
 
       <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:16}}>
         {Object.entries(STATUS).map(([k,v])=>(
-          <div key={k} style={{display:"flex",alignItems:"center",gap:5,background:"#1B1E28",border:"1px solid #242836",borderRadius:20,padding:"4px 10px"}}>
+          <div key={k} style={{display:"flex",alignItems:"center",gap:5,background:"var(--panel)",border:"1px solid var(--border)",borderRadius:20,padding:"4px 10px"}}>
             <span style={{width:7,height:7,borderRadius:"50%",background:v.color,display:"inline-block"}}/>
-            <span style={{fontSize:11,color:"#8B90A0"}}>{v.label}</span>
+            <span style={{fontSize:11,color:"var(--muted)"}}>{v.label}</span>
           </div>
         ))}
-        <span style={{fontSize:11,color:"#565B6B",alignSelf:"center"}}>← tap to cycle</span>
+        <span style={{fontSize:11,color:"var(--muted2)",alignSelf:"center"}}>← tap to cycle</span>
       </div>
 
-      {loading?<div style={{color:"#565B6B",fontSize:13,textAlign:"center",padding:"24px 0"}}>Loading…</div>:(
+      {loading?<div style={{color:"var(--muted2)",fontSize:13,textAlign:"center",padding:"24px 0"}}>Loading…</div>:(
         SYLLABUS.map(phase=>{
           const pt=phase.sections.flatMap(s=>s.topics);
           const pd=pt.filter(t=>statusMap[t]==="done").length;
           return (
             <div key={phase.phase} style={{marginBottom:20}}>
-              <div style={{background:"#1B1E28",border:`1px solid ${phase.color}33`,borderRadius:12,padding:"12px 14px",marginBottom:10}}>
+              <div style={{background:"var(--panel)",border:`1px solid ${phase.color}33`,borderRadius:12,padding:"12px 14px",marginBottom:10}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
                   <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:12,color:phase.color,fontWeight:500}}>{phase.phase}</span>
-                  <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:11,color:"#8B90A0"}}>{pd}/{pt.length}</span>
+                  <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:11,color:"var(--muted)"}}>{pd}/{pt.length}</span>
                 </div>
                 <ProgressBar pct={pt.length>0?(pd/pt.length)*100:0} color={phase.color}/>
               </div>
@@ -503,10 +522,10 @@ function SyllabusView() {
                     <button onClick={()=>toggleSec(sk)} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",background:"#20242F",border:"1px solid #2A2F3E",borderRadius:10,padding:"10px 14px",cursor:"pointer",marginBottom:isOpen?6:0}}>
                       <div style={{display:"flex",alignItems:"center",gap:8}}>
                         <span style={{width:6,height:6,borderRadius:"50%",background:phase.color,display:"inline-block"}}/>
-                        <span style={{fontSize:13,color:"#DADCE3",fontWeight:500}}>{section.name}</span>
+                        <span style={{fontSize:13,color:"var(--text2)",fontWeight:500}}>{section.name}</span>
                       </div>
                       <div style={{display:"flex",alignItems:"center",gap:8}}>
-                        <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:11,color:"#8B90A0"}}>{sd}/{section.topics.length}</span>
+                        <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:11,color:"var(--muted)"}}>{sd}/{section.topics.length}</span>
                         {isOpen?<ChevronUp size={14} color="#565B6B"/>:<ChevronDown size={14} color="#565B6B"/>}
                       </div>
                     </button>
@@ -548,65 +567,98 @@ function NotesView() {
   const [newTitle,setNewTitle]=useState("");
   const [newBody,setNewBody]=useState("");
   const [newTag,setNewTag]=useState("Maths");
+  const [newFile,setNewFile]=useState(null);
+  const [uploading,setUploading]=useState(false);
   const [expandedId,setExpandedId]=useState(null);
   const [editingId,setEditingId]=useState(null);
   const [editBody,setEditBody]=useState("");
   const [search,setSearch]=useState("");
 
-  useEffect(()=>{
-    const load=()=>loadNotes().then(n=>{setNotes(n);setLoading(false);}).catch(err=>console.error("Notes sync failed:",err));
-    load();
-    window.addEventListener("ledger-data-changed",load);
-    return()=>window.removeEventListener("ledger-data-changed",load);
-  },[]);
+  const refresh=useCallback(()=>loadNotes().then(n=>{setNotes(n);setLoading(false);}).catch(err=>{console.error("Notes sync failed:",err);setLoading(false);}),[]);
+  useEffect(()=>{refresh();window.addEventListener("ledger-data-changed",refresh);return()=>window.removeEventListener("ledger-data-changed",refresh);},[refresh]);
 
-  const addNote=()=>{
-    if(!newTitle.trim()&&!newBody.trim())return;
-    const note={id:crypto.randomUUID(),title:newTitle.trim()||"Untitled",body:newBody.trim(),tag:newTag,createdAt:new Date().toISOString()};
-    const next=[note,...notes];setNotes(next);saveNotes(next);setNewTitle("");setNewBody("");
+  const addNote=async()=>{
+    if(!newTitle.trim()&&!newBody.trim()&&!newFile)return;
+    setUploading(true);
+    try{
+      let attachment=null;
+      if(newFile) attachment=await uploadNoteAttachment(newFile);
+      const now=new Date().toISOString();
+      const note={
+        id:crypto.randomUUID(),title:newTitle.trim()||"Untitled",body:newBody.trim(),
+        tag:newTag,createdAt:now,updatedAt:now,
+        fileUrl:attachment?.url||null,filePath:attachment?.path||null,
+        fileName:newFile?.name||null,fileType:newFile?.type||null
+      };
+      const next=[note,...notes];
+      setNotes(next);
+      await saveNotes(next);
+      setNewTitle("");setNewBody("");setNewFile(null);
+      const input=document.getElementById("note-file-input");if(input)input.value="";
+    }catch(err){alert(err.message||"Unable to upload the attachment.");}
+    finally{setUploading(false);}
   };
-  const deleteNote=(id)=>{const next=notes.filter(n=>n.id!==id);setNotes(next);saveNotes(next);if(expandedId===id)setExpandedId(null);};
-  const saveEdit=(id)=>{const next=notes.map(n=>n.id===id?{...n,body:editBody,updatedAt:new Date().toISOString()}:n);setNotes(next);saveNotes(next);setEditingId(null);};
-  const filtered=notes.filter(n=>n.title.toLowerCase().includes(search.toLowerCase())||n.body.toLowerCase().includes(search.toLowerCase())||n.tag.toLowerCase().includes(search.toLowerCase()));
+  const deleteNote=async(id)=>{
+    const note=notes.find(n=>n.id===id);
+    const next=notes.filter(n=>n.id!==id);setNotes(next);
+    try{if(note?.filePath) await deleteNoteAttachment(note.filePath);await saveNotes(next);}catch(err){console.error(err);await refresh();}
+    if(expandedId===id)setExpandedId(null);
+  };
+  const saveEdit=async(id)=>{
+    const next=notes.map(n=>n.id===id?{...n,body:editBody,updatedAt:new Date().toISOString()}:n);
+    setNotes(next);await saveNotes(next);setEditingId(null);
+  };
+  const filtered=notes.filter(n=>n.title.toLowerCase().includes(search.toLowerCase())||n.body.toLowerCase().includes(search.toLowerCase())||n.tag.toLowerCase().includes(search.toLowerCase())||(n.fileName||"").toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div>
-      <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:17,fontWeight:600,color:"#ECEDF2",marginBottom:4}}>Study Notes</div>
-      <p style={{fontSize:12,color:"#8B90A0",marginBottom:14}}>Formulas, shortcuts, concepts, mistakes — capture everything here.</p>
+      <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:17,fontWeight:600,color:"var(--text)",marginBottom:4}}>Study Notes</div>
+      <p style={{fontSize:12,color:"var(--muted)",marginBottom:14}}>Formulas, shortcuts, concepts, mistakes — capture everything here.</p>
 
       <div style={{...S.card,marginBottom:16}}>
-        <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:13,fontWeight:600,color:"#ECEDF2",marginBottom:10}}>Add new note</div>
+        <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:13,fontWeight:600,color:"var(--text)",marginBottom:10}}>Add new note</div>
         <input value={newTitle} onChange={e=>setNewTitle(e.target.value)} placeholder="Title (e.g. Compound Interest trick)" style={{...S.input,marginBottom:8}}/>
         <textarea value={newBody} onChange={e=>setNewBody(e.target.value)} placeholder="Formula, shortcut, concept, or mistake..." style={{...S.input,height:80,resize:"vertical",marginBottom:8}}/>
-        <div style={{display:"flex",gap:8,alignItems:"center"}}>
+        <div style={{display:"flex",gap:8,alignItems:"center",marginBottom:9}}>
           <select value={newTag} onChange={e=>setNewTag(e.target.value)} style={{...S.input,flex:1,padding:"7px 10px"}}>
             {TAGS.map(t=><option key={t} value={t}>{t}</option>)}
           </select>
-          <button onClick={addNote} style={{background:"#E3A53D",border:"none",borderRadius:9,padding:"8px 16px",color:"#12141C",fontWeight:600,fontSize:13,cursor:"pointer",display:"flex",alignItems:"center",gap:5,whiteSpace:"nowrap"}}>
-            <Plus size={14}/> Add
+          <label style={{...S.smallBtn,background:"var(--panel2)",color:"var(--text)",border:"1px solid var(--border)",cursor:"pointer"}}>
+            <Paperclip size={13}/> Attach
+            <input id="note-file-input" type="file" accept="image/*,.pdf,application/pdf" onChange={e=>setNewFile(e.target.files?.[0]||null)} style={{display:"none"}}/>
+          </label>
+        </div>
+        {newFile&&<div style={{fontSize:11,color:"var(--muted)",marginBottom:9,display:"flex",alignItems:"center",gap:6}}>
+          <FileText size={13}/>{newFile.name} · {(newFile.size/1024/1024).toFixed(2)} MB
+        </div>}
+        <div style={{display:"flex",gap:8}}>
+          <button disabled={uploading} onClick={addNote} style={{background:"var(--accent)",border:"none",borderRadius:9,padding:"8px 16px",color:"#12141C",fontWeight:600,fontSize:13,cursor:uploading?"wait":"pointer",display:"flex",alignItems:"center",gap:5,whiteSpace:"nowrap"}}>
+            {uploading?<Upload size={14}/>:<Plus size={14}/>} {uploading?"Uploading…":"Add"}
           </button>
         </div>
+        <div style={{fontSize:10,color:"var(--muted)",marginTop:8}}>Images and PDF files up to 10 MB are supported.</div>
       </div>
 
       <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search notes..." style={{...S.input,marginBottom:14}}/>
 
-      {loading?<div style={{color:"#565B6B",fontSize:13,textAlign:"center",padding:"24px 0"}}>Loading…</div>
-       :filtered.length===0?<div style={{color:"#565B6B",fontSize:13,textAlign:"center",padding:"24px 0"}}>{search?"No notes match.":"No notes yet. Add your first formula above."}</div>
+      {loading?<div style={{color:"var(--muted)",fontSize:13,textAlign:"center",padding:"24px 0"}}>Loading…</div>
+       :filtered.length===0?<div style={{color:"var(--muted)",fontSize:13,textAlign:"center",padding:"24px 0"}}>{search?"No notes match.":"No notes yet. Add your first formula above."}</div>
        :filtered.map(note=>{
           const isOpen=expandedId===note.id;const isEditing=editingId===note.id;
           const tc=TAG_COLORS[note.tag]||"#8B90A0";
           return (
-            <div key={note.id} style={{...S.card,marginBottom:10,borderColor:isOpen?`${tc}44`:"#242836"}}>
+            <div key={note.id} style={{...S.card,marginBottom:10,borderColor:isOpen?`${tc}44`:"var(--border)"}}>
               <div onClick={()=>{setExpandedId(isOpen?null:note.id);setEditingId(null);}} style={{display:"flex",alignItems:"flex-start",gap:10,cursor:"pointer"}}>
                 <div style={{flex:1}}>
                   <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}>
                     <span style={{fontSize:10,color:tc,fontFamily:"'IBM Plex Mono',monospace",background:`${tc}18`,borderRadius:6,padding:"2px 7px"}}>{note.tag}</span>
-                    <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:10,color:"#565B6B"}}>{new Date(note.createdAt).toLocaleDateString()}</span>
+                    <span style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:10,color:"var(--muted)"}}>{new Date(note.createdAt).toLocaleDateString()}</span>
                   </div>
-                  <div style={{fontSize:14,color:"#DADCE3",fontWeight:500}}>{note.title}</div>
-                  {!isOpen&&note.body&&<div style={{fontSize:12,color:"#8B90A0",marginTop:4,overflow:"hidden",maxHeight:36,lineHeight:1.5}}>{note.body.slice(0,90)}{note.body.length>90?"…":""}</div>}
+                  <div style={{fontSize:14,color:"var(--text)",fontWeight:500}}>{note.title}</div>
+                  {!isOpen&&note.body&&<div style={{fontSize:12,color:"var(--muted)",marginTop:4,overflow:"hidden",maxHeight:36,lineHeight:1.5}}>{note.body.slice(0,90)}{note.body.length>90?"…":""}</div>}
+                  {!isOpen&&note.fileName&&<div style={{fontSize:11,color:"var(--muted)",marginTop:5,display:"flex",alignItems:"center",gap:5}}><Paperclip size={12}/>{note.fileName}</div>}
                 </div>
-                {isOpen?<ChevronUp size={16} color="#565B6B"/>:<ChevronDown size={16} color="#565B6B"/>}
+                {isOpen?<ChevronUp size={16} color="var(--muted)"/>:<ChevronDown size={16} color="var(--muted)"/>}
               </div>
               {isOpen&&(
                 <div style={{marginTop:12}}>
@@ -615,17 +667,22 @@ function NotesView() {
                       <textarea value={editBody} onChange={e=>setEditBody(e.target.value)} style={{...S.input,height:120,resize:"vertical",marginBottom:8}} autoFocus/>
                       <div style={{display:"flex",gap:8}}>
                         <button onClick={()=>saveEdit(note.id)} style={{...S.smallBtn,background:"#5FB88F",color:"#12141C"}}><Save size={12}/> Save</button>
-                        <button onClick={()=>setEditingId(null)} style={{...S.smallBtn,background:"#262B38",color:"#8B90A0"}}>Cancel</button>
+                        <button onClick={()=>setEditingId(null)} style={{...S.smallBtn,background:"var(--panel2)",color:"var(--text)"}}>Cancel</button>
                       </div>
                     </>
                   ):(
                     <>
-                      <div style={{fontSize:13,color:"#DADCE3",lineHeight:1.65,whiteSpace:"pre-wrap",background:"#12141C",borderRadius:8,padding:"10px 12px",marginBottom:10,fontFamily:"'IBM Plex Mono',monospace"}}>
-                        {note.body||<span style={{color:"#3A3F4E",fontStyle:"italic"}}>No content.</span>}
-                      </div>
+                      {note.body&&<div style={{fontSize:13,color:"var(--text2)",lineHeight:1.7,whiteSpace:"pre-wrap",marginBottom:10}}>{note.body}</div>}
+                      {note.fileUrl&&(
+                        <div style={{border:"1px solid var(--border)",borderRadius:10,padding:8,marginBottom:10}}>
+                          {note.fileType?.startsWith("image/")?
+                            <img src={note.fileUrl} alt={note.fileName||"Note attachment"} style={{display:"block",width:"100%",maxHeight:280,objectFit:"contain",borderRadius:7,background:"var(--panel2)"}}/>
+                            :<div style={{display:"flex",alignItems:"center",gap:8,padding:8}}><FileText size={18}/><span style={{flex:1,fontSize:12,color:"var(--text)"}}>{note.fileName||"PDF attachment"}</span><a href={note.fileUrl} target="_blank" rel="noreferrer" style={{color:"var(--accent)"}}><ExternalLink size={16}/></a></div>}
+                        </div>
+                      )}
                       <div style={{display:"flex",gap:8}}>
-                        <button onClick={()=>{setEditingId(note.id);setEditBody(note.body);}} style={{...S.smallBtn,background:"#262B38",color:"#DADCE3"}}>Edit</button>
-                        <button onClick={()=>deleteNote(note.id)} style={{...S.smallBtn,background:"#3A2020",color:"#E06C75"}}><Trash2 size={12}/> Delete</button>
+                        <button onClick={()=>{setEditingId(note.id);setEditBody(note.body)}} style={{...S.smallBtn,background:"var(--panel2)",color:"var(--text)"}}><Save size={12}/> Edit</button>
+                        <button onClick={()=>deleteNote(note.id)} style={{...S.smallBtn,background:"#2A1D22",color:"#FF9A9A"}}><Trash2 size={12}/> Delete</button>
                       </div>
                     </>
                   )}
@@ -633,94 +690,61 @@ function NotesView() {
               )}
             </div>
           );
-        })}
+       })}
     </div>
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   SCORECARD VIEW
-═══════════════════════════════════════════════════════════════ */
-function ScorecardView() {
-  const [list,setList]=useState([]);
-  const [loading,setLoading]=useState(true);
-  const [form,setForm]=useState({studyHours:"",topicsDone:"",questions:"",accuracy:"",mockScore:"",weakness:"",target:""});
-  const cw=isoWeek(new Date());
-
+function ProfileMenu({user,streak,onSignOut,onThemeChange,theme}) {
+  const [open,setOpen]=useState(false);
+  const [stats,setStats]=useState({days:0,topics:0,consistency:0});
   useEffect(()=>{
-    const load=()=>loadScorecards().then(l=>{setList(l);setLoading(false);}).catch(err=>console.error("Scorecard sync failed:",err));
-    load();
-    window.addEventListener("ledger-data-changed",load);
-    return()=>window.removeEventListener("ledger-data-changed",load);
-  },[]);
-
-  const save=()=>{
-    const entry={week:cw,...form,savedAt:new Date().toISOString()};
-    const next=[entry,...list.filter(l=>l.week!==cw)].sort((a,b)=>b.week.localeCompare(a.week));
-    setList(next);saveScorecards(next);
-    setForm({studyHours:"",topicsDone:"",questions:"",accuracy:"",mockScore:"",weakness:"",target:""});
-  };
-
-  const existing=list.find(l=>l.week===cw);
-  const fields=[{key:"studyHours",label:"Study hours"},{key:"topicsDone",label:"Topics completed"},{key:"questions",label:"Questions solved"},{key:"accuracy",label:"Accuracy %"},{key:"mockScore",label:"Mock score"}];
-
-  return (
-    <div>
-      <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:17,fontWeight:600,color:"#ECEDF2",marginBottom:4}}>Weekly Scorecard</div>
-      <p style={{fontSize:12,color:"#8B90A0",marginBottom:16}}>Every Sunday night — {cw}{existing?" (saved — resubmit to overwrite)":""}</p>
-      <div style={S.card}>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
-          {fields.map(f=>(
-            <div key={f.key}>
-              <label style={S.label}>{f.label}</label>
-              <input value={form[f.key]} onChange={e=>setForm({...form,[f.key]:e.target.value})} style={S.input} inputMode="decimal"/>
-            </div>
-          ))}
-        </div>
-        <div style={{marginTop:10}}>
-          <label style={S.label}>Major weakness this week</label>
-          <textarea value={form.weakness} onChange={e=>setForm({...form,weakness:e.target.value})} style={{...S.input,height:54,resize:"vertical"}}/>
-        </div>
-        <div style={{marginTop:10}}>
-          <label style={S.label}>Target for next week</label>
-          <textarea value={form.target} onChange={e=>setForm({...form,target:e.target.value})} style={{...S.input,height:54,resize:"vertical"}}/>
-        </div>
-        <button onClick={save} style={S.primaryBtn}>Save this week</button>
+    if(!open||!supabase||!user)return;
+    (async()=>{
+      const [d,t]=await Promise.all([
+        supabase.from("daily_data").select("day_key,checked_ids").eq("user_id",user.id),
+        supabase.from("topic_status").select("topic_key,status").eq("user_id",user.id)
+      ]);
+      const rows=d.data||[];
+      const activeDays=rows.filter(x=>(x.checked_ids||[]).length>0).length;
+      const since=new Date(); since.setHours(0,0,0,0); since.setDate(since.getDate()-29);
+      const recent=new Set(rows.filter(x=>new Date(x.day_key)>=since && (x.checked_ids||[]).length>0).map(x=>x.day_key));
+      setStats({days:activeDays,topics:(t.data||[]).filter(x=>x.status==="done").length,consistency:Math.round((recent.size/30)*100)});
+    })();
+  },[open,user]);
+  return <div style={{position:"relative"}}>
+    <button onClick={()=>setOpen(v=>!v)} title="Profile" style={{background:"var(--panel)",border:"1px solid var(--border)",borderRadius:10,width:38,height:38,color:"var(--text)",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
+      <UserCircle size={20}/>
+    </button>
+    {open&&<div style={{position:"absolute",right:0,top:45,width:265,background:"var(--panel)",border:"1px solid var(--border)",borderRadius:14,padding:14,zIndex:20,boxShadow:"0 12px 30px rgba(0,0,0,.22)"}}>
+      <div style={{fontSize:13,fontWeight:600,color:"var(--text)",marginBottom:2}}>Your profile</div>
+      <div style={{fontSize:11,color:"var(--muted)",marginBottom:12,wordBreak:"break-all"}}>{user.email}</div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:6,marginBottom:13}}>
+        <div style={{...S.card,padding:8,textAlign:"center"}}><div style={{fontSize:17,fontWeight:700,color:"var(--accent)"}}>{streak}</div><div style={{fontSize:8,color:"var(--muted)"}}>Streak</div></div>
+        <div style={{...S.card,padding:8,textAlign:"center"}}><div style={{fontSize:17,fontWeight:700,color:"var(--accent)"}}>{stats.days}</div><div style={{fontSize:8,color:"var(--muted)"}}>Study days</div></div>
+        <div style={{...S.card,padding:8,textAlign:"center"}}><div style={{fontSize:17,fontWeight:700,color:"var(--accent)"}}>{stats.consistency}%</div><div style={{fontSize:8,color:"var(--muted)"}}>30-day</div></div>
+        <div style={{...S.card,padding:8,textAlign:"center"}}><div style={{fontSize:17,fontWeight:700,color:"var(--accent)"}}>{stats.topics}</div><div style={{fontSize:8,color:"var(--muted)"}}>Topics</div></div>
       </div>
-      <div style={{marginTop:22}}>
-        <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:14,fontWeight:600,color:"#ECEDF2",marginBottom:10}}>History</div>
-        {loading?<div style={{color:"#565B6B",fontSize:13}}>Loading…</div>
-         :list.length===0?<div style={{color:"#565B6B",fontSize:13}}>No scorecards saved yet.</div>
-         :list.map(l=>(
-          <div key={l.week} style={{...S.card,marginBottom:10}}>
-            <div style={{fontFamily:"'IBM Plex Mono',monospace",fontSize:12,color:"#E3A53D",marginBottom:8}}>{l.week}</div>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,fontSize:13,color:"#DADCE3"}}>
-              <div>Hours: <b>{l.studyHours||"—"}</b></div>
-              <div>Topics: <b>{l.topicsDone||"—"}</b></div>
-              <div>Questions: <b>{l.questions||"—"}</b></div>
-              <div>Accuracy: <b>{l.accuracy||"—"}%</b></div>
-              <div>Mock: <b>{l.mockScore||"—"}</b></div>
-            </div>
-            {l.weakness&&<div style={{fontSize:12,color:"#8B90A0",marginTop:8}}>⚠ Weakness: {l.weakness}</div>}
-            {l.target&&<div style={{fontSize:12,color:"#6C93C7",marginTop:4}}>→ Target: {l.target}</div>}
-          </div>
-        ))}
+      <div style={{fontSize:10,color:"var(--muted)",marginBottom:6,textTransform:"uppercase",letterSpacing:".06em"}}>Theme</div>
+      <div style={{display:"flex",gap:6,marginBottom:12}}>
+        {[["dark","Dark",Moon],["light","Light",Sun],["system","System",Monitor]].map(([key,label,Icon])=><button key={key} onClick={()=>onThemeChange(key)} style={{flex:1,padding:"7px 4px",borderRadius:8,border:`1px solid ${theme===key?"var(--accent)":"var(--border)"}`,background:theme===key?"var(--accentSoft)":"var(--panel2)",color:"var(--text)",fontSize:10,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:4}}><Icon size={12}/>{label}</button>)}
       </div>
-    </div>
-  );
+      <button onClick={onSignOut} style={{width:"100%",background:"#2A1D22",border:"1px solid #5A2D38",borderRadius:9,padding:"9px",color:"#FF9A9A",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,fontSize:12}}><LogOut size={14}/> Log out</button>
+    </div>}
+  </div>;
 }
 
 /* ═══════════════════════════════════════════════════════════════
    SHARED STYLES
 ═══════════════════════════════════════════════════════════════ */
 const S = {
-  card:       { background:"#1B1E28", border:"1px solid #242836", borderRadius:14, padding:16 },
+  card:       { background:"var(--panel)", border:"1px solid var(--border)", borderRadius:14, padding:16 },
   blockRow:   { display:"flex", alignItems:"center", gap:12, padding:"12px 14px", borderRadius:12, border:"1px solid", marginBottom:8, cursor:"pointer" },
   checkbox:   { width:20, height:20, borderRadius:6, border:"1.5px solid", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 },
-  navBtn:     { background:"#1B1E28", border:"1px solid #242836", borderRadius:10, width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", color:"#ECEDF2", cursor:"pointer" },
-  miniBtn:    { width:24, height:24, borderRadius:6, border:"1px solid #3A3F4E", background:"#12141C", color:"#DADCE3", fontSize:14, cursor:"pointer" },
-  label:      { fontSize:11, color:"#8B90A0", display:"block", marginBottom:5 },
-  input:      { width:"100%", background:"#12141C", border:"1px solid #2E3242", borderRadius:8, padding:"8px 10px", color:"#ECEDF2", fontSize:13, fontFamily:"'IBM Plex Mono',monospace", boxSizing:"border-box" },
+  navBtn:     { background:"var(--panel)", border:"1px solid var(--border)", borderRadius:10, width:34, height:34, display:"flex", alignItems:"center", justifyContent:"center", color:"var(--text)", cursor:"pointer" },
+  miniBtn:    { width:24, height:24, borderRadius:6, border:"1px solid #3A3F4E", background:"var(--bg)", color:"var(--text2)", fontSize:14, cursor:"pointer" },
+  label:      { fontSize:11, color:"var(--muted)", display:"block", marginBottom:5 },
+  input:      { width:"100%", background:"var(--bg)", border:"1px solid var(--border2)", borderRadius:8, padding:"8px 10px", color:"var(--text)", fontSize:13, fontFamily:"'IBM Plex Mono',monospace", boxSizing:"border-box" },
   primaryBtn: { width:"100%", marginTop:14, background:"#E3A53D", border:"none", borderRadius:10, padding:"11px 0", color:"#12141C", fontWeight:600, fontSize:14, cursor:"pointer", fontFamily:"'Space Grotesk',sans-serif" },
   smallBtn:   { display:"flex", alignItems:"center", gap:5, border:"none", borderRadius:7, padding:"6px 12px", fontSize:12, cursor:"pointer" },
 };
@@ -742,6 +766,7 @@ export default function App() {
   const [tab,setTab]   = useState("today");
   const [date,setDate] = useState(new Date());
   const [streak,setStreak] = useState(0);
+  const [theme,setTheme] = useState(()=>localStorage.getItem("bankpo-theme")||"dark");
 
   useEffect(() => {
     if (!supabase) {
@@ -768,6 +793,13 @@ export default function App() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(()=>{
+    const root=document.documentElement;
+    const mode=theme==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):theme;
+    root.dataset.theme=mode;
+    localStorage.setItem("bankpo-theme",theme);
+  },[theme]);
 
   useEffect(() => {
     if (!session?.user) return;
@@ -821,7 +853,7 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div style={{minHeight:"100vh",background:"#12141C",color:"#ECEDF2",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'IBM Plex Sans',sans-serif"}}>
+      <div style={{minHeight:"100vh",background:"var(--bg)",color:"var(--text)",display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"'IBM Plex Sans',sans-serif"}}>
         Loading Bank PO Ledger…
       </div>
     );
@@ -836,15 +868,17 @@ export default function App() {
   };
 
   return (
-    <div style={{minHeight:"100vh",background:"#12141C",color:"#ECEDF2",fontFamily:"'IBM Plex Sans',sans-serif",display:"flex",justifyContent:"center"}}>
+    <div style={{minHeight:"100vh",background:"var(--bg)",color:"var(--text)",fontFamily:"'IBM Plex Sans',sans-serif",display:"flex",justifyContent:"center"}}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+        :root{--bg:#12141C;--panel:#1B1E28;--panel2:#12141C;--border:#242836;--border2:#2E3242;--text:#ECEDF2;--text2:#DADCE3;--muted:#8B90A0;--muted2:#565B6B;--accent:#E3A53D;--accentSoft:#E3A53D18;}
+        :root[data-theme="light"]{--bg:#F5F7FA;--panel:#FFFFFF;--panel2:#F0F2F5;--border:#DDE2EA;--border2:#C8CFDA;--text:#18202A;--text2:#303A48;--muted:#687385;--muted2:#8B95A5;--accent:#B87908;--accentSoft:#B8790818;}
         *{box-sizing:border-box;margin:0;padding:0;}
         input:focus,textarea:focus,select:focus{outline:1.5px solid #E3A53D;}
         ::placeholder{color:#4A4F5E;}
         select{appearance:none;}
         button{font-family:inherit;}
-        body{background:#12141C;}
+        body{background:var(--bg);color:var(--text);}
       `}</style>
       <div style={{width:"100%",maxWidth:480,padding:"22px 16px 100px"}}>
         <InstallAppButton />
@@ -855,13 +889,11 @@ export default function App() {
                 <BookOpen size={18} color="#12141C"/>
               </div>
               <div>
-                <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:20,fontWeight:700,letterSpacing:"-0.01em",color:"#ECEDF2"}}>Bank PO Ledger</div>
-                <div style={{fontSize:11,color:"#8B90A0",marginTop:1}}>Synced · {session.user.email}</div>
+                <div style={{fontFamily:"'Space Grotesk',sans-serif",fontSize:20,fontWeight:700,letterSpacing:"-0.01em",color:"var(--text)"}}>Bank PO Ledger</div>
+                <div style={{fontSize:11,color:"var(--muted)",marginTop:1}}>Synced · {session.user.email}</div>
               </div>
             </div>
-            <button onClick={signOut} title="Sign out" style={{background:"#1B1E28",border:"1px solid #2E3242",borderRadius:9,width:34,height:34,color:"#8B90A0",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
-              <LogOut size={15}/>
-            </button>
+            <ProfileMenu user={session.user} streak={streak} onSignOut={signOut} onThemeChange={setTheme} theme={theme}/>
           </div>
         </div>
 
@@ -872,12 +904,12 @@ export default function App() {
         {tab==="scorecard" && <ScorecardView/>}
       </div>
 
-      <div style={{position:"fixed",bottom:0,left:0,right:0,display:"flex",justifyContent:"center",background:"linear-gradient(to top,#12141C 75%,transparent)",paddingTop:20}}>
-        <div style={{display:"flex",gap:3,background:"#1B1E28",border:"1px solid #242836",borderRadius:16,padding:5,marginBottom:14,width:"calc(100% - 32px)",maxWidth:448}}>
+      <div style={{position:"fixed",bottom:0,left:0,right:0,display:"flex",justifyContent:"center",background:"linear-gradient(to top,var(--bg) 75%,transparent)",paddingTop:20}}>
+        <div style={{display:"flex",gap:3,background:"var(--panel)",border:"1px solid var(--border)",borderRadius:16,padding:5,marginBottom:14,width:"calc(100% - 32px)",maxWidth:448}}>
           {TABS.map(t=>{
             const Icon=t.icon;const active=tab===t.id;
             return (
-              <button key={t.id} onClick={()=>setTab(t.id)} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 0",borderRadius:11,border:"none",cursor:"pointer",background:active?"#262B38":"transparent",color:active?"#E3A53D":"#8B90A0",transition:"all .15s"}}>
+              <button key={t.id} onClick={()=>setTab(t.id)} style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",gap:3,padding:"7px 0",borderRadius:11,border:"none",cursor:"pointer",background:active?"var(--panel2)":"transparent",color:active?"var(--accent)":"var(--muted)",transition:"all .15s"}}>
                 <Icon size={16}/>
                 <span style={{fontSize:9,fontWeight:500,letterSpacing:"0.01em"}}>{t.label}</span>
               </button>
