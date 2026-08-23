@@ -206,7 +206,7 @@ async function dbNoteToUi(row) {
   let fileUrl = row.file_url || null;
   // New attachments store the private Storage object path in file_url.
   // Convert that path to a short-lived signed URL for display/download.
-  if (fileUrl && !/^https?:\\/\\//i.test(fileUrl) && supabase) {
+  if (fileUrl && !/^https?:\/\//i.test(fileUrl) && supabase) {
     const { data } = await supabase.storage.from("note-files").createSignedUrl(fileUrl, 60 * 60);
     fileUrl = data?.signedUrl || null;
   }
@@ -216,7 +216,7 @@ async function dbNoteToUi(row) {
     body: row.body || "",
     tag: row.tag || "General",
     fileUrl,
-    filePath: row.file_url && !/^https?:\\/\\//i.test(row.file_url) ? row.file_url : null,
+    filePath: row.file_url && !/^https?:\/\//i.test(row.file_url) ? row.file_url : null,
     fileName: row.file_name || null,
     fileType: row.file_type || null,
     createdAt: row.created_at,
